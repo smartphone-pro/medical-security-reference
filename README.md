@@ -80,7 +80,7 @@ CI では加えて gitleaks（全履歴）・Semgrep・OSV-Scanner・pnpm audit�
 
 | 文書 | 内容 |
 |---|---|
-| [mapping.md](docs/mapping.md) | ガイドライン要件 → 設計上の対応方針 → 実装 → 検証、確認事項 |
+| [mapping.md](docs/mapping.md) | ガイドライン要件 → 設計上の対応方針 → 実装 → 検証。提供事業者向けの2省GL（第2.0版）との対応、確認事項 |
 | [threat-model.md](docs/threat-model.md) | 脅威モデル（STRIDE）と残るリスク |
 | [shared-responsibility.md](docs/shared-responsibility.md) | 医療機関・開発事業者・クラウド事業者の責任分界 |
 | [rbac-matrix.md](docs/rbac-matrix.md) | 役割と権限 |
