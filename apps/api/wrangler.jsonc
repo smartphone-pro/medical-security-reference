@@ -19,7 +19,7 @@
     { "name": "AI_RATE_LIMITER", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } }
   ],
   "observability": { "enabled": true, "head_sampling_rate": 1 },
-  // ローカル開発の既定値。本番値は env.production で上書きし、秘密情報は `wrangler secret put` で登録する
+  // ローカル開発の既定値。本番値は env.production で上書きし、秘密情報（WORKER_RPC_KEY・GCP_SERVICE_ACCOUNT_KEY）は `wrangler secret put` で登録する
   "vars": {
     "ENVIRONMENT": "local",
     "SUPABASE_URL": "http://127.0.0.1:54321",

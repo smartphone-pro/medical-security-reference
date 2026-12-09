@@ -3,9 +3,9 @@ import { AppError } from "../security/errors";
 
 /**
  * 外部AIの送信先を国内リージョンに固定する。
- *   - 許可リストに無いリージョン・グローバルエンドポイントは設定時点で拒否（起動しない）
+ *   - 許可リストに無いリージョン・グローバルエンドポイントは、AI 要求ごとに送信前に拒否する（送らない）
  *   - 送信直前にも URL のホスト名を再検査し、リダイレクトは追従しない
- *   - 同じ許可リストを DB の CHECK 制約でも持つ（private.ai_requests.region）
+ *   - 同じ許可リスト（とローカル用の local-mock）を DB の CHECK 制約でも持つ（private.ai_requests.region）
  *
  * 国内リージョンでの処理がモデル・機能ごとに保証される範囲は事業者の資料で確認する
  * （docs/data-residency.md の確認事項）。

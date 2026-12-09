@@ -1,6 +1,6 @@
 -- 権限の付与・取消・棚卸し、退職時の無効化
 begin;
-select plan(13);
+select plan(15);
 select tests.setup_world();
 select tests.create_staff('new_nurse', 'nurse');
 select tests.create_staff('it_staff', 'it');
@@ -8,6 +8,8 @@ select tests.create_staff('it_staff', 'it');
 select tests.login_as('admin_a');
 select throws_ok(format($$select api.grant_role(%L, %L, 'auditor', %L)$$, tests.id('admin_a'), tests.id('fac_a'), tests.id('doc_a')),
   '22023', 'self_grant_forbidden', '自分自身には権限を付与できない');
+select throws_ok(format($$select api.grant_role(%L, %L, 'nurse', %L)$$, tests.id('new_nurse'), tests.id('fac_a'), tests.id('admin_a')),
+  '22023', 'requester_must_differ', '申請者と承認者は別の人でなければならない');
 select throws_ok(format($$select api.grant_role(%L, %L, 'doctor', %L)$$, tests.id('new_nurse'), tests.id('fac_a'), tests.id('nurse_a')),
   '22023', 'qualification_mismatch', '資格と合わない役割は付与できない（看護師に医師の役割）');
 select lives_ok(format($$select api.grant_role(%L, %L, 'nurse', %L, now() + interval '90 days')$$,
@@ -36,7 +38,10 @@ select ok(exists (select 1 from jsonb_array_elements(api.access_review(tests.id(
 reset role;
 
 -- 退職
+select tests.grant_role('nurse_a', 'fac_b', 'nurse');
 select tests.login_as('admin_a');
+select throws_ok(format($$select api.deactivate_staff(%L, '退職')$$, tests.id('nurse_a')), '22023', 'other_facility_roles',
+  '他の事業所で有効な権限を持つ職員は、自事業所の管理者だけでは無効化できない');
 select lives_ok(format($$select api.deactivate_staff(%L, '退職')$$, tests.id('doc2_a')), '職員を無効化できる');
 reset role;
 select is((select count(*)::int from private.role_assignments where staff_id = tests.id('doc2_a') and revoked_at is null), 0,

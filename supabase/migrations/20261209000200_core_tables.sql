@@ -209,6 +209,13 @@ create table private.auth_attempts (
 );
 create index auth_attempts_user_idx on private.auth_attempts (user_id, factor, at desc);
 
+-- API サーバー（Worker）の鍵の照合用。鍵そのものは保存せず SHA-256 だけを持つ（1行のみ）
+create table private.worker_credentials (
+  id          smallint primary key default 1 check (id = 1),
+  key_sha256  text not null check (key_sha256 ~ '^[0-9a-f]{64}$'),
+  rotated_at  timestamptz not null default now()
+);
+
 -- すべての private テーブルで RLS を有効化（ポリシーは app_api 向けのみ定義する）
 do $$
 declare t record;

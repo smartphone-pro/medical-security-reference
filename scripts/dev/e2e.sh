@@ -4,6 +4,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
+# 以前の Worker が残っていると、古いコード・設定のままテストしてしまうため止める
+if curl -sf -m 2 http://127.0.0.1:8787/api/health >/dev/null 2>&1; then
+  echo "127.0.0.1:8787 で別の Worker が動いています。停止してから実行してください。" >&2
+  exit 1
+fi
+
 pnpm exec supabase db reset
 node scripts/dev/seed-demo.mjs
 pnpm --filter @msr/web build

@@ -50,9 +50,8 @@ begin
   );
 
   if v_outcome = 'locked' then
-    -- 利用者への文言は理由を特定させない
-    return jsonb_build_object('decision', 'reject',
-                              'message', 'ログインできません。しばらく時間をおいてから再度お試しください。');
+    -- Auth API の通常の認証失敗と同じ文言にする（ロック中かどうかで、アカウントの存在を推測させない）
+    return jsonb_build_object('decision', 'reject', 'message', 'Invalid login credentials');
   end if;
   return jsonb_build_object('decision', 'continue');
 end;

@@ -22,6 +22,8 @@ export async function callRpc<T>(
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
         "Content-Profile": "api",
+        // AI 連携の関数は、この鍵を持つ API サーバーからの呼び出しだけを受け付ける（DB 側で SHA-256 を照合）
+        "X-MSR-Worker-Key": config.workerRpcKey,
         Accept: "application/json",
       },
       body: JSON.stringify(args),

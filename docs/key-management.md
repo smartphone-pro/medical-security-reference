@@ -12,6 +12,7 @@
 | 鍵退避用パスフレーズ | データ鍵の退避ファイルの暗号化 | **バックアップとは別の保管者・別の保管庫** | 鍵管理責任者 | 担当者の交代時 |
 | JWT 署名鍵（非対称、ES256） | アクセストークンの署名 | Supabase Auth | Supabase | 事業者の機能でローテーション |
 | 生成 AI のサービスアカウント鍵 | AI API の呼び出し | Cloudflare の Secret（`wrangler secret`） | Worker のみ | 90日、または担当者の交代時 |
+| API サーバーの鍵（`WORKER_RPC_KEY`） | AI 連携の DB 関数を API サーバー経由に限定する | Worker: Cloudflare の Secret。DB: SHA-256 のみ（`private.worker_credentials`） | Worker のみ | 90日、または漏えいの疑い時（新しい鍵の SHA-256 を DB に登録 → Worker の Secret を更新） |
 
 リポジトリには鍵・パスワードを一切置きません（`.gitignore` と gitleaks で検査）。
 

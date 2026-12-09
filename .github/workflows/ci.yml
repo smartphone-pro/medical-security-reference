@@ -60,11 +60,14 @@ jobs:
           mkdir -p "$RUNNER_TEMP/keys" && chmod 700 "$RUNNER_TEMP/keys"
           (umask 077; openssl rand -base64 32 > "$RUNNER_TEMP/keys/backup.pass"; openssl rand -base64 32 > "$RUNNER_TEMP/keys/escrow.pass")
           export BACKUP_PASSPHRASE_FILE="$RUNNER_TEMP/keys/backup.pass" ESCROW_PASSPHRASE_FILE="$RUNNER_TEMP/keys/escrow.pass"
-          export BACKUP_DIR="$RUNNER_TEMP/backups"
+          export BACKUP_DIR="$RUNNER_TEMP/backups" AUDIT_ANCHOR_LEDGER="$RUNNER_TEMP/keys/audit-anchors.txt"
           bash scripts/ops/backup.sh
+          bash scripts/ops/backup.sh   # 2回目は1回目のアンカー（台帳）との照合も行う
           bash scripts/ops/key-escrow.sh
           bash scripts/ops/restore-drill.sh
-          cat "$BACKUP_DIR"/*/restore-drill-*.md >> "$GITHUB_STEP_SUMMARY"
+      - name: 復元訓練の記録をジョブの概要に出す（失敗時も）
+        if: always()
+        run: cat "$RUNNER_TEMP"/backups/*/restore-drill-*.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || echo "復元訓練の記録がありません" >> "$GITHUB_STEP_SUMMARY"
 
   e2e:
     name: E2E（Playwright）

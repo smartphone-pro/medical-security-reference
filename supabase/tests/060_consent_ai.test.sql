@@ -1,12 +1,22 @@
 -- 同意管理と外部AI連携の記録（内容を残さない）
 begin;
-select plan(14);
+select plan(17);
 select tests.setup_world();
 
 select tests.login_as('doc_a');
 select api.create_record(tests.id('pat_a'), 'progress_note', 'AI要約対象の記録（架空）');
 reset role;
 insert into tests.world select 'rec_a', r.id from private.records r where r.patient_id = tests.id('pat_a');
+
+-- ---------- AI 連携の関数は API サーバー経由でのみ（PostgREST の直接呼び出しで AI ガードを迂回させない） ----------
+select tests.login_as('doc_a');
+select throws_ok(format('select api.get_ai_context(%L)', tests.id('rec_a')), '22023', 'worker_only',
+  '利用者のトークンだけでは AI 送信用の材料を取り出せない（ブラウザからの直接呼び出しを拒否）');
+select tests.as_worker('wrong-key-wrong-key-wrong-key-wrong-key');
+select throws_ok(format('select api.get_ai_context(%L)', tests.id('rec_a')), '22023', 'worker_only',
+  'API サーバーの鍵が一致しなければ拒否される');
+reset role;
+select tests.as_worker();
 
 -- ---------- 同意がなければ外部AIに送れない ----------
 select tests.login_as('doc_a');
@@ -62,6 +72,13 @@ select is((select r.status::text from private.records r join private.record_vers
            where v.ai_request_id = tests.id('ai_req')), 'draft', 'AI の出力は未確定（要確認）の状態で保存される');
 select is((select v.source from private.record_versions v where v.ai_request_id = tests.id('ai_req')), 'ai',
   '版に AI 由来であることが記録される');
+
+-- 鍵がなければ完了の記録（偽装）もできない
+select set_config('request.headers', '', true);
+select tests.login_as('doc_a');
+select throws_ok(format($$select api.complete_ai_request(%L, 'failed')$$, tests.id('ai_req')), '22023', 'worker_only',
+  'API サーバーを経由しない送信記録の書き換えは拒否される');
+reset role;
 
 select * from finish();
 rollback;

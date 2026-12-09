@@ -1,6 +1,6 @@
 -- 記録の真正性: 版管理・確定・代行入力・確定後の修正履歴
 begin;
-select plan(17);
+select plan(18);
 select tests.setup_world();
 
 -- ---------- 代行入力 ----------
@@ -25,6 +25,11 @@ select throws_ok(format('select api.finalize_record(%L, 1)', tests.id('rec_proxy
 reset role;
 
 -- ---------- 確定 ----------
+select tests.login_as('doc2_a');
+select throws_ok(format('select api.finalize_record(%L, 1)', tests.id('rec_proxy')), '22023', 'requester_only',
+  '代行入力は依頼者以外の医師には確定できない');
+reset role;
+
 select tests.login_as('doc_a');
 select throws_ok(format('select api.finalize_record(%L, 2)', tests.id('rec_proxy')), '22023', 'version_changed',
   '画面で確認した版と最新版が異なる場合は確定できない');

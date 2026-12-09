@@ -75,6 +75,13 @@ begin
   perform set_config('role', 'authenticated', true);
 end $$;
 
+-- API サーバー（Worker）からの呼び出しとして振る舞う（テスト用の鍵をヘッダに載せる）
+create function tests.as_worker(p_key text default 'test-worker-key-0000000000000000000000') returns void
+language plpgsql as $$
+begin
+  perform set_config('request.headers', jsonb_build_object('x-msr-worker-key', p_key)::text, true);
+end $$;
+
 -- 標準の世界: 事業所A・B、各役割の職員、患者
 create function tests.setup_world() returns void
 language plpgsql as $$
@@ -97,6 +104,9 @@ begin
   perform tests.grant_role('doc_b', 'fac_b', 'doctor');
   perform tests.create_patient('pat_a', 'fac_a', 'A-0001', '架空 太郎');
   perform tests.create_patient('pat_b', 'fac_b', 'B-0001', '架空 花子');
+  insert into private.worker_credentials (key_sha256)
+  values (encode(sha256(convert_to('test-worker-key-0000000000000000000000', 'UTF8')), 'hex'))
+  on conflict (id) do update set key_sha256 = excluded.key_sha256;
 end $$;
 
 grant execute on all functions in schema tests to authenticated, anon;

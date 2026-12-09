@@ -296,6 +296,11 @@ begin
           or (r.kind = 'nursing_note' and private.has_role(r.facility_id, '{nurse}'))) then
     perform private.deny();
   end if;
+  -- 代行入力を含む記録は、依頼者本人の医師だけが確定できる（他の医師による確定を認めない）
+  if exists (select 1 from private.record_versions v
+             where v.record_id = r.id and v.on_behalf_of is not null and v.on_behalf_of <> private.uid()) then
+    perform private.deny('requester_only');
+  end if;
   if r.status <> 'draft' then perform private.deny('already_final'); end if;
   if r.current_version <> p_confirmed_version then perform private.deny('version_changed'); end if;
 
@@ -378,6 +383,8 @@ begin
   select private.patient_facility(p_patient_id) into v_facility;
   if v_facility is null then perform private.deny(); end if;
   if private.has_role(v_facility, '{doctor,nurse}') then perform private.deny('not_needed'); end if;
+  -- 同じ職員の同時申請を直列化し、回数制限をすり抜けさせない
+  perform pg_advisory_xact_lock(hashtext('break_glass:' || private.uid()::text));
   if (select count(*) from private.break_glass_sessions b
       where b.staff_id = private.uid() and b.started_at > now() - interval '24 hours') >= 3 then
     perform private.deny('limit_exceeded');
@@ -519,6 +526,8 @@ begin
   perform private.require_staff_mfa();
   if not private.has_role(p_facility_id, '{admin}') then perform private.deny(); end if;
   if p_staff_id = private.uid() then perform private.deny('self_grant_forbidden'); end if;
+  -- 申請と承認を別の人に分ける（管理者が自分で申請して自分で承認することを認めない）
+  if p_requested_by = private.uid() then perform private.deny('requester_must_differ'); end if;
   if p_role not in ('doctor', 'nurse', 'clerk', 'admin', 'auditor') then perform private.deny('invalid_role'); end if;
   v_role := p_role::private.app_role;
 
@@ -614,13 +623,27 @@ begin
   if length(coalesce(p_reason, '')) < 2 then perform private.deny('reason_required'); end if;
   if p_staff_id = private.uid() then perform private.deny('self_deactivation_forbidden'); end if;
 
+  -- 他の事業所で有効な権限を持つ職員は、その事業所の管理者と調整してから無効化する（一方的に止めない）
+  if private.has_roles_outside_admin(p_staff_id) then perform private.deny('other_facility_roles'); end if;
   update private.staff set active = false, deactivated_at = now() where id = p_staff_id and active;
   if not found then perform private.deny(); end if;
-  -- 管理者が権限を持つ事業所の割当だけでなく、全事業所の割当を取り消す（definer で実行）
+  -- 期限切れ・取消済みを含め、残っている割当をすべて取り消し、ログインも止める（definer で実行）
   perform private.revoke_all_roles(p_staff_id, p_reason);
   perform private.ban_auth_user(p_staff_id);
 end;
 $$;
+
+-- 呼び出した管理者が管理していない事業所で、有効な権限を持っているか（他事業所の割当は RLS で見えないため definer で判定）
+create function private.has_roles_outside_admin(p_staff_id uuid) returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select exists (
+    select 1 from private.role_assignments ra
+    where ra.staff_id = p_staff_id and ra.revoked_at is null
+      and (ra.valid_until is null or ra.valid_until > now())
+      and not private.has_role(ra.facility_id, '{admin}'));
+$$;
+grant execute on function private.has_roles_outside_admin to app_api;
 
 create function private.revoke_all_roles(p_staff_id uuid, p_reason text) returns void
 language sql security definer set search_path = ''
@@ -632,6 +655,24 @@ $$;
 grant execute on function private.revoke_all_roles to app_api;
 
 -- ===================== 外部AI連携 =====================
+-- AI 連携の関数は API サーバー（Worker）経由でだけ呼べる。
+-- 利用者のトークンはブラウザにもあるため、PostgREST を直接呼ばれても AI ガード（マスキング・出力検証）を
+-- 迂回できないよう、Worker だけが持つ鍵をヘッダで受け取り、SHA-256 を照合する（DB には鍵そのものを置かない）
+create function private.require_worker() returns void
+language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  v_key text := nullif(current_setting('request.headers', true), '')::jsonb ->> 'x-msr-worker-key';
+begin
+  if v_key is null or length(v_key) < 32 or not exists (
+       select 1 from private.worker_credentials c
+       where c.key_sha256 = encode(pg_catalog.sha256(pg_catalog.convert_to(v_key, 'UTF8')), 'hex')) then
+    perform private.deny('worker_only');
+  end if;
+end;
+$$;
+grant execute on function private.require_worker to app_api;
+
 -- AI 送信用の材料を返す。本文に加え、マスキング用に既知の識別子も返す（API サーバー内でのみ使用）
 create function api.get_ai_context(p_record_id uuid) returns jsonb
 language plpgsql security definer set search_path = ''
@@ -641,6 +682,7 @@ declare
   p private.patients;
   v_body text;
 begin
+  perform private.require_worker();
   perform private.require_staff_mfa();
   select * into r from private.records x where x.id = p_record_id;
   -- 緊急時アクセスでは外部送信を認めない（通常経路の医師のみ）
@@ -674,6 +716,7 @@ declare
   r private.records;
   v_id uuid := gen_random_uuid();
 begin
+  perform private.require_worker();
   perform private.require_staff_mfa();
   select * into r from private.records x where x.id = p_record_id;
   if r.id is null or not private.has_role(r.facility_id, '{doctor}') then perform private.deny(); end if;
@@ -697,6 +740,7 @@ create function api.complete_ai_request(
 language plpgsql security definer set search_path = ''
 as $$
 begin
+  perform private.require_worker();
   perform private.require_staff_mfa();
   if p_status not in ('succeeded', 'failed', 'rejected_output') then perform private.deny('invalid_status'); end if;
   update private.ai_requests
@@ -715,6 +759,7 @@ declare
   a private.ai_requests;
   v_id uuid := gen_random_uuid();
 begin
+  perform private.require_worker();
   perform private.require_staff_mfa();
   select * into a from private.ai_requests x where x.id = p_ai_request_id and x.requested_by = private.uid();
   if a.id is null or a.status <> 'succeeded' then perform private.deny(); end if;

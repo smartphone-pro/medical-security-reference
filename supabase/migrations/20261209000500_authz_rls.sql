@@ -146,7 +146,9 @@ create policy staff_read on private.staff for select to app_api
 create policy staff_deactivate on private.staff for update to app_api
   using (exists (
     select 1 from private.role_assignments ra
-    where ra.staff_id = staff.id and private.has_role(ra.facility_id, '{admin}')))
+    where ra.staff_id = staff.id and ra.revoked_at is null
+      and (ra.valid_until is null or ra.valid_until > now())
+      and private.has_role(ra.facility_id, '{admin}')))
   with check (id <> private.uid());
 
 create policy role_assignments_read on private.role_assignments for select to app_api
@@ -221,4 +223,4 @@ create policy events_auditor_read on audit.events for select to app_api
 
 -- 外部AIの送信先リージョンは国内リージョン（とローカルの模擬）だけを DB でも許可する
 alter table private.ai_requests add constraint ai_requests_region_domestic
-  check (region in ('asia-northeast1', 'asia-northeast2', 'japaneast', 'japanwest', 'local-mock'));
+  check (region in ('asia-northeast1', 'asia-northeast2', 'local-mock'));  -- API の許可リスト（region-policy.ts）と同じ

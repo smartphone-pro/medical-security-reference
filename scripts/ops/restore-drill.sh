@@ -7,6 +7,7 @@
 # 確認すること:
 #   1. ファイルの SHA-256 が manifest と一致する（取り違え・破損の検出）
 #   2. 暗号文の認証タグが正しい（改ざんの検出）。検証が通るまで中身を DB に流さない
+#      監査ログの書き出しも DB を使わずに検証する（AUDIT_ANCHOR_LEDGER があれば台帳のアンカーとも照合）
 #   3. 復元が完了する（所要時間を RTO の実測値として記録）
 #   4. 復元先で audit.verify_chain() が成功し、manifest のチェックポイントのハッシュが一致する
 #   5. 各テーブルの件数が manifest 以上（追記のみのため、ダンプ中の追加分だけ増えることがある）
@@ -51,7 +52,9 @@ info "2. 認証タグの検証（通るまで DB に流さない）"
 export CRYPT_PASSPHRASE_FILE="$BACKUP_PASSPHRASE_FILE"
 crypt verify "$dir/db.dump.enc" || die "認証タグが一致しません"
 pass "暗号文の完全性" "db.dump.enc の認証タグ"
-CRYPT_PASSPHRASE_FILE="$BACKUP_PASSPHRASE_FILE" node "$ROOT/scripts/ops/verify-audit-export.mjs" "$dir" \
+ledger_args=()
+if [ -n "${AUDIT_ANCHOR_LEDGER:-}" ]; then ledger_args=(--ledger "$AUDIT_ANCHOR_LEDGER"); fi
+CRYPT_PASSPHRASE_FILE="$BACKUP_PASSPHRASE_FILE" node "$ROOT/scripts/ops/verify-audit-export.mjs" "$dir" ${ledger_args[@]+"${ledger_args[@]}"} \
   && pass "監査ログの書き出し" "DB を使わないハッシュチェーン検証" || ng "監査ログの書き出し" "verify-audit-export.mjs が失敗"
 
 info "3. 復元（${drill_db}）"

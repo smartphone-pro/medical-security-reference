@@ -75,6 +75,8 @@ describe("API ゲートウェイ", () => {
     const res = await app.request("/api/rpc/list_patients", json({ p_facility_id: "22222222-2222-4222-8222-222222222222" }), testEnv());
     expect(res.status).toBe(200);
     expect(db.calls[0]?.auth).toBe("Bearer header.payload.signature");
+    // AI 連携の関数を Worker 経由に限定するための鍵も付ける（ブラウザは持たない）
+    expect(db.calls[0]?.workerKey).toBe("test-worker-key-0000000000000000000000");
   });
 
   it("DB のエラーメッセージ本文はそのまま返さない", async () => {

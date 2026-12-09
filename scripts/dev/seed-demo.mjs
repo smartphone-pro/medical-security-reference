@@ -4,7 +4,7 @@
 //   - 各職員の二要素認証（TOTP）も登録し、その秘密値も同じファイルにだけ保存する
 //   - 実行前に `pnpm exec supabase db reset` で DB を初期化しておくこと
 import { execFileSync } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { totp } from "./totp.mjs";
@@ -63,7 +63,7 @@ const id = (k) => q(people.find((p) => p.key === k).id);
 psql(`
 begin;
 insert into private.facilities (code, name) values
-  ('SAMPLE-A', 'サンプル脳神経クリニック（架空）'), ('SAMPLE-B', 'サンプル訪問看護ステーション（架空）');
+  ('SAMPLE-A', 'サンプル診療所A（架空）'), ('SAMPLE-B', 'サンプル事業所B（架空）');
 ${people.map((p) => `insert into private.staff (id, employee_no, display_name, profession) values (${q(p.id)}, ${q(p.employee)}, ${q(p.name)}, ${q(p.profession)});`).join("\n")}
 ${people.flatMap((p) => p.roles.map(([f, role]) => `
 insert into private.role_assignments (staff_id, facility_id, role, requested_by, approved_by)
@@ -123,6 +123,12 @@ for (const p of people) {
 // 4. ローカル設定ファイル（すべて Git 管理外）
 writeFileSync(resolve(root, ".demo-credentials.local.json"), JSON.stringify(creds, null, 2), { mode: 0o600 });
 writeFileSync(resolve(root, "apps/web/.env.local"), `VITE_SUPABASE_URL=${API}\nVITE_SUPABASE_PUBLISHABLE_KEY=${PUBLISHABLE}\n`);
-writeFileSync(resolve(root, "apps/api/.dev.vars"), `SUPABASE_PUBLISHABLE_KEY=${PUBLISHABLE}\n`);
+// API サーバー（Worker）の鍵: 乱数で作り、Worker には鍵を、DB には SHA-256 だけを渡す
+const workerKey = randomBytes(32).toString("base64url");
+const workerKeyHash = createHash("sha256").update(workerKey, "utf8").digest("hex");
+psql(`insert into private.worker_credentials (key_sha256) values (${q(workerKeyHash)})
+      on conflict (id) do update set key_sha256 = excluded.key_sha256, rotated_at = now();`);
+writeFileSync(resolve(root, "apps/api/.dev.vars"),
+  `SUPABASE_PUBLISHABLE_KEY=${PUBLISHABLE}\nWORKER_RPC_KEY=${workerKey}\n`, { mode: 0o600 });
 console.log(`デモデータを作成しました（職員 ${people.length} 名・患者 4 名、すべて架空）。`);
 console.log("ログイン情報: .demo-credentials.local.json（Git 管理外。二要素認証コードは scripts/dev/totp-code.mjs で表示）");

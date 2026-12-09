@@ -12,8 +12,8 @@
 | リクエストの検査 | `Origin` の許可リスト、`Sec-Fetch-Site`、`Content-Type`、本文 64KB 上限 | `apps/api/src/security/auth.ts`、`src/index.ts` |
 | 認証 | JWT を Supabase の公開鍵（JWKS）で検証、発行者・対象者を確認 | `apps/api/src/security/auth.ts` |
 | レート制限 | 利用者ごとに API 120回/分、AI 10回/分（Workers Rate Limiting） | `wrangler.jsonc`（`ratelimits`） |
-| API の公開範囲 | 許可リストにある DB 関数だけを、厳格な入力スキーマ（zod）付きで中継 | `apps/api/src/routes/rpc-schemas.ts` |
-| 秘密情報 | `wrangler secret` で登録（AI のサービスアカウント鍵など）。`wrangler.jsonc` には置かない | — |
+| API の公開範囲 | 許可リストにある DB 関数だけを、厳格な入力スキーマ（zod）付きで中継。DB 側でも権限を判定するため、これは多層防御の1つ（AI 連携の関数は Worker の鍵がなければ DB が拒否） | `apps/api/src/routes/rpc-schemas.ts` |
+| 秘密情報 | `wrangler secret` で登録（API サーバーの鍵 `WORKER_RPC_KEY`、AI のサービスアカウント鍵）。`wrangler.jsonc` には置かない | — |
 | 本番での http 拒否 | 本番設定で Supabase の URL が https でなければ起動しない | `apps/api/src/env.ts` |
 | ログ | 構造化ログ（リクエスト ID・パス・結果コード）。本文・トークン・患者情報は出さない | `apps/api/src/index.ts` |
 

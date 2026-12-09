@@ -13,7 +13,7 @@ export function LoginPage() {
     setError(null);
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     setBusy(false);
-    // 失敗理由（存在しない利用者・パスワード違い・ロック中）を区別して表示しない
+    // 失敗理由（存在しない利用者・パスワード違い・ロック中）を区別して表示しない（Auth API の応答も同一。auth_hooks.sql）
     if (error) setError("ログインできませんでした。入力内容を確認するか、しばらく時間をおいてお試しください。");
   }
 

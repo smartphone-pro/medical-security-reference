@@ -5,6 +5,8 @@ export interface Env {
   ENVIRONMENT: string;
   SUPABASE_URL: string;
   SUPABASE_PUBLISHABLE_KEY: string;
+  /** API サーバーであることを DB に示す鍵（AI 連携の関数で照合）。wrangler secret で設定し、リポジトリには置かない */
+  WORKER_RPC_KEY: string;
   ALLOWED_ORIGINS: string;
   AI_PROVIDER: string;
   AI_REGION: string;
@@ -21,6 +23,7 @@ const configSchema = z.object({
   environment: z.enum(["local", "staging", "production"]),
   supabaseUrl: z.url(),
   supabasePublishableKey: z.string().min(20),
+  workerRpcKey: z.string().min(32).max(200),
   allowedOrigins: z.array(z.url()).min(1),
   ai: z.object({
     provider: z.enum(["vertex", "mock"]),
@@ -38,6 +41,7 @@ export function loadConfig(env: Env): Config {
     environment: env.ENVIRONMENT,
     supabaseUrl: env.SUPABASE_URL,
     supabasePublishableKey: env.SUPABASE_PUBLISHABLE_KEY,
+    workerRpcKey: env.WORKER_RPC_KEY,
     allowedOrigins: env.ALLOWED_ORIGINS.split(",").map((s) => s.trim()).filter(Boolean),
     ai: {
       provider: env.AI_PROVIDER,

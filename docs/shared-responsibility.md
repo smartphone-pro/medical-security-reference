@@ -29,7 +29,7 @@
 | バックアップ（自動） | 確認 | 確認 | **実施**（プランに依存） | 事業者の契約 |
 | バックアップ（論理・オフライン） | 保管場所・保管者の決定 | **取得・復元訓練** | — | [backup-restore.md](backup-restore.md) |
 | 生成 AI の利用可否・同意 | **決定・同意取得** | 送信制御（同意確認・マスキング・国内限定） | 処理（学習不使用・非保存は契約で担保） | [ai-vendor-assessment.md](ai-vendor-assessment.md) |
-| データの保存場所（国内） | 確認 | 構成で固定 | **提供** | [data-residency.md](data-residency.md) |
+| データの保存場所（国内） | 確認 | 構築時に国内リージョンを選択・確認 | **提供** | [data-residency.md](data-residency.md) |
 
 ## 非常時（サイバー攻撃・障害）
 

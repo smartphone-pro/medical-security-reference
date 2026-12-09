@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { rpc, messageFor, type Me } from "../api";
 import { supabase } from "../supabase";
+import { startIdleTimer } from "../idle";
 import { facilitiesOf, rolesIn, viewsFor, ROLE_LABEL, VIEW_LABEL, type View } from "../roles";
 import { PatientsView } from "./PatientsView";
 import { BreakGlassView } from "./BreakGlassView";
@@ -12,6 +13,9 @@ export function Shell() {
   const [error, setError] = useState<string | null>(null);
   const [facilityId, setFacilityId] = useState<string>("");
   const [view, setView] = useState<View | null>(null);
+
+  // 無操作30分で自動ログアウト（離席対策）
+  useEffect(() => startIdleTimer(window, () => { void supabase.auth.signOut(); }), []);
 
   useEffect(() => {
     rpc<Me>("me").then((m) => {
