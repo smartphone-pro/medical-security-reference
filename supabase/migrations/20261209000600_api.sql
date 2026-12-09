@@ -6,8 +6,9 @@
 --   - 医療情報を返す関数は、返す前に必ず監査ログを1件書く（閲覧ログの取りこぼしを構造的に防ぐ）
 --   - エラーは理由を最小限のコードで返す（内部情報を出さない）
 
+-- 例外を投げるだけで DB を変更しないため STABLE（STABLE な判定関数から呼べるようにする）
 create function private.deny(p_code text default 'forbidden') returns void
-language plpgsql set search_path = ''
+language plpgsql stable set search_path = ''
 as $$
 begin
   raise exception '%', p_code using errcode = case when p_code = 'forbidden' then '42501' else '22023' end;

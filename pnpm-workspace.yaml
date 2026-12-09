@@ -3,3 +3,10 @@ packages:
 allowBuilds:
   esbuild: true
   workerd: true
+# 供給網対策: 公開から7日未満の版は入れない・推移的依存の外部ソース（git/URL）を禁止・信頼性の格下げを拒否
+minimumReleaseAge: 10080
+blockExoticSubdeps: true
+trustPolicy: no-downgrade
+# 既知脆弱性の修正版へ固定（開発用ツール wrangler → miniflare 経由。GHSA-37g9-w4hg-h9qr）
+overrides:
+  ws: ">=8.23.1 <9"

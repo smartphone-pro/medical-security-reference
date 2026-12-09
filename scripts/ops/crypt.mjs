@@ -46,7 +46,7 @@ async function encrypt(outPath) {
   const salt = randomBytes(SALT_LEN);
   const nonce = randomBytes(NONCE_LEN);
   const header = Buffer.concat([MAGIC, salt, nonce]);
-  const cipher = createCipheriv("aes-256-gcm", deriveKey(salt), nonce);
+  const cipher = createCipheriv("aes-256-gcm", deriveKey(salt), nonce, { authTagLength: TAG_LEN });
   cipher.setAAD(header);
   const partial = `${outPath}.partial`;
   const out = createWriteStream(partial, { mode: 0o600 });
@@ -76,7 +76,7 @@ function decryptStream(path) {
   const header = readHeader(path);
   const salt = header.subarray(MAGIC.length, MAGIC.length + SALT_LEN);
   const nonce = header.subarray(MAGIC.length + SALT_LEN);
-  const decipher = createDecipheriv("aes-256-gcm", deriveKey(salt), nonce);
+  const decipher = createDecipheriv("aes-256-gcm", deriveKey(salt), nonce, { authTagLength: TAG_LEN });
   decipher.setAAD(header);
   let tail = Buffer.alloc(0);
   const transform = new Transform({

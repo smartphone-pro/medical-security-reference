@@ -1,0 +1,88 @@
+# 型検査・単体テスト・DB テスト（pgTAP）・E2E（Playwright）
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    name: 型検査・単体テスト・ビルド
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: 型検査
+        run: pnpm -r --workspace-concurrency=1 run typecheck
+      - name: 単体テスト（API はマスキング・国内リージョン固定・出力検証・ヘッダ、Web は画面の権限表示）
+        run: pnpm -r --workspace-concurrency=1 run test
+      - name: 画面のビルド（ソースマップなし）
+        run: pnpm --filter @msr/web build
+
+  db:
+    name: DB テスト（pgTAP）・バックアップと復元訓練
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: ローカル Supabase を起動（マイグレーション適用）
+        run: pnpm exec supabase start
+      - name: pgTAP（権限・RLS・記録の真正性・監査ログ・緊急時アクセス・暗号化・同意・認証フック・権限管理）
+        run: pnpm exec supabase test db
+      - name: スキーマの静的検査
+        run: pnpm exec supabase db lint --level warning --fail-on error
+      - name: バックアップ → 鍵の退避 → 復元訓練
+        run: |
+          mkdir -p "$RUNNER_TEMP/keys" && chmod 700 "$RUNNER_TEMP/keys"
+          (umask 077; openssl rand -base64 32 > "$RUNNER_TEMP/keys/backup.pass"; openssl rand -base64 32 > "$RUNNER_TEMP/keys/escrow.pass")
+          export BACKUP_PASSPHRASE_FILE="$RUNNER_TEMP/keys/backup.pass" ESCROW_PASSPHRASE_FILE="$RUNNER_TEMP/keys/escrow.pass"
+          export BACKUP_DIR="$RUNNER_TEMP/backups"
+          bash scripts/ops/backup.sh
+          bash scripts/ops/key-escrow.sh
+          bash scripts/ops/restore-drill.sh
+          cat "$BACKUP_DIR"/*/restore-drill-*.md >> "$GITHUB_STEP_SUMMARY"
+
+  e2e:
+    name: E2E（Playwright）
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec supabase start
+      - name: 架空データ投入 → ビルド → Worker 起動 → Playwright
+        env:
+          WRANGLER_SEND_METRICS: "false"
+        run: bash scripts/dev/e2e.sh
