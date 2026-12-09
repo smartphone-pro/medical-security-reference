@@ -1,0 +1,52 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "medical-security-reference",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  // 画面（apps/web のビルド成果物）も Worker 経由で配信し、セキュリティヘッダを一律に付与する
+  "assets": {
+    "directory": "../web/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": true
+  },
+  // 利用者単位のレート制限（IP 単位の制限は WAF 側で設定: docs/cloudflare.md）
+  "ratelimits": [
+    { "name": "API_RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } },
+    { "name": "AI_RATE_LIMITER", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } }
+  ],
+  "observability": { "enabled": true, "head_sampling_rate": 1 },
+  // ローカル開発の既定値。本番値は env.production で上書きし、秘密情報は `wrangler secret put` で登録する
+  "vars": {
+    "ENVIRONMENT": "local",
+    "SUPABASE_URL": "http://127.0.0.1:54321",
+    "SUPABASE_PUBLISHABLE_KEY": "set-in-.dev.vars",
+    "ALLOWED_ORIGINS": "http://127.0.0.1:8787,http://localhost:8787,http://127.0.0.1:5173",
+    "AI_PROVIDER": "mock",
+    "AI_REGION": "local-mock",
+    "AI_MODEL": "mock-summarizer"
+  },
+  "env": {
+    "production": {
+      "name": "medical-security-reference-prod",
+      "routes": [{ "pattern": "app.example.jp", "custom_domain": true }],
+      "vars": {
+        "ENVIRONMENT": "production",
+        "SUPABASE_URL": "https://YOUR-PROJECT-REF.supabase.co",
+        "SUPABASE_PUBLISHABLE_KEY": "YOUR-PUBLISHABLE-KEY（公開鍵。秘密情報ではない）",
+        "ALLOWED_ORIGINS": "https://app.example.jp",
+        "AI_PROVIDER": "vertex",
+        "AI_REGION": "asia-northeast1",
+        "AI_MODEL": "YOUR-GEMINI-MODEL-ID",
+        "GCP_PROJECT_ID": "your-gcp-project"
+      },
+      "ratelimits": [
+        { "name": "API_RATE_LIMITER", "namespace_id": "2001", "simple": { "limit": 120, "period": 60 } },
+        { "name": "AI_RATE_LIMITER", "namespace_id": "2002", "simple": { "limit": 10, "period": 60 } }
+      ]
+    }
+  }
+}

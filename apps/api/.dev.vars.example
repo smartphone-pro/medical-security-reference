@@ -1,0 +1,3 @@
+# ローカル開発用。`cp .dev.vars.example .dev.vars` のうえ、`pnpm exec supabase status` の値を設定する
+# （.dev.vars は .gitignore 済み。本番では wrangler secret put を使う）
+SUPABASE_PUBLISHABLE_KEY=
