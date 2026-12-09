@@ -1,0 +1,15 @@
+{
+  "name": "medical-security-reference",
+  "private": true,
+  "version": "0.1.0",
+  "description": "医療情報の安全管理ガイドラインの要件に沿って設計した参考実装（ダミーデータのみ）",
+  "license": "MIT",
+  "packageManager": "pnpm@12.4.1",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {},
+  "devDependencies": {
+    "supabase": "^3.5.0"
+  }
+}
