@@ -8,8 +8,15 @@
   "engines": {
     "node": ">=22"
   },
-  "scripts": {},
+  "scripts": {
+    "test:db": "bash scripts/test-db.sh",
+    "test:e2e": "bash scripts/dev/e2e.sh",
+    "seed:demo": "node scripts/dev/seed-demo.mjs",
+    "test:e2e:only": "playwright test"
+  },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "supabase": "^3.5.0"
-  }
+  },
+  "type": "module"
 }

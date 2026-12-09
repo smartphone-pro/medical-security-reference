@@ -25,12 +25,14 @@ export async function callRpc<T>(
         Accept: "application/json",
       },
       body: JSON.stringify(args),
-      redirect: "error",
+      // Workers の fetch は redirect: "error" を受け付けない。手動にして、転送応答は一律エラーにする
+      redirect: "manual",
       signal: AbortSignal.timeout(10_000),
     });
   } catch {
     throw new AppError("internal_error", "db_unreachable");
   }
+  if (res.status >= 300 && res.status < 400) throw new AppError("internal_error", "db_redirect");
   const text = await res.text();
   const body = text ? safeJson(text) : null;
   if (!res.ok) throw fromDbError(res.status, body as { code?: string; message?: string } | null);

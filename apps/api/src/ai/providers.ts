@@ -52,7 +52,7 @@ export function vertexProvider(
           contents: [{ role: "user", parts: [{ text: user }] }],
           generationConfig: { temperature: 0.2, maxOutputTokens: 1024, responseMimeType: "application/json" },
         }),
-        redirect: "error",
+        redirect: "manual", // 転送には追従しない（3xx は !res.ok でエラー）
         signal: AbortSignal.timeout(25_000),
       });
       if (!res.ok) throw new AppError("ai_unavailable", `vertex_status_${res.status}`);
@@ -78,7 +78,7 @@ async function fetchAccessToken(sa: z.infer<typeof serviceAccountSchema>, fetchI
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion }),
-    redirect: "error",
+    redirect: "manual",
     signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) throw new AppError("ai_unavailable", `token_status_${res.status}`);
