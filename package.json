@@ -12,7 +12,10 @@
     "test:db": "bash scripts/test-db.sh",
     "test:e2e": "bash scripts/dev/e2e.sh",
     "seed:demo": "node scripts/dev/seed-demo.mjs",
-    "test:e2e:only": "playwright test"
+    "test:e2e:only": "playwright test",
+    "ops:backup": "bash scripts/ops/backup.sh",
+    "ops:key-escrow": "bash scripts/ops/key-escrow.sh",
+    "ops:restore-drill": "bash scripts/ops/restore-drill.sh"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",
