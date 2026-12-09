@@ -55,6 +55,8 @@ jobs:
         run: pnpm exec supabase test db
       - name: スキーマの静的検査
         run: pnpm exec supabase db lint --level warning --fail-on error
+      - name: 架空のデモデータを投入（暗号化列の復号を訓練で確かめるため）
+        run: node scripts/dev/seed-demo.mjs
       - name: バックアップ → 鍵の退避 → 復元訓練
         run: |
           mkdir -p "$RUNNER_TEMP/keys" && chmod 700 "$RUNNER_TEMP/keys"
